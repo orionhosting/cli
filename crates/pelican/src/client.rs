@@ -1,5 +1,6 @@
-use std::time::Duration;
+use std::{convert::Infallible, time::Duration};
 
+use futures_util::stream;
 use serde::Serialize;
 
 use crate::{
@@ -11,6 +12,8 @@ use crate::{
     },
     rest::{Rest, check_status},
 };
+
+const UPLOAD_CHUNK_SIZE: usize = 64 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct ClientOptions {
@@ -190,6 +193,7 @@ impl Files<'_> {
         Ok(signed.attributes.url)
     }
 
+    /// `on_progress` receives the bytes handed to the connection, and the size of the file
     pub async fn upload(
         &self,
         server_id: &str,
@@ -197,10 +201,21 @@ impl Files<'_> {
         file_name: impl Into<String>,
         content_type: &str,
         content: Vec<u8>,
+        on_progress: impl Fn(u64, u64) + Send + Sync + 'static,
     ) -> Result<()> {
         let signed_url = self.upload_url(server_id, directory).await?;
 
-        let part = reqwest::multipart::Part::bytes(content)
+        let total = content.len();
+        // Lazy so each chunk is only read once the connection is ready for it
+        let chunks = (0..total).step_by(UPLOAD_CHUNK_SIZE).map(move |start| {
+            let end = total.min(start + UPLOAD_CHUNK_SIZE);
+            on_progress(end as u64, total as u64);
+            Ok::<_, Infallible>(content[start..end].to_vec())
+        });
+        let body = reqwest::Body::wrap_stream(stream::iter(chunks));
+
+        // With the length, so the request has a Content-Length instead of being chunked
+        let part = reqwest::multipart::Part::stream_with_length(body, total as u64)
             .file_name(file_name.into())
             .mime_str(content_type)
             .map_err(Error::Request)?;

@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use pelican::{Client, ClientOptions, PelicanWebSocket, PowerAction, ServerState, WebSocketEvent};
 use serde_json::{Value, json};
 use wiremock::{
@@ -135,10 +137,22 @@ async fn deletes_decompresses_and_uploads() {
     client.files().delete("s", "/", &["a".into(), "b".into()]).await.unwrap();
     client.files().decompress("s", "/", "orion-deployment.zip").await.unwrap();
 
-    client.files().upload("s", "/", "orion-deployment.zip", "application/zip", vec![1, 2, 3]).await.unwrap();
+    let content: Vec<u8> = (0..150_000u32).map(|i| i as u8).collect();
+    let progress = Arc::new(Mutex::new(Vec::new()));
+    let seen = progress.clone();
+    client
+        .files()
+        .upload("s", "/", "orion-deployment.zip", "application/zip", content.clone(), move |done, total| {
+            seen.lock().unwrap().push((done, total));
+        })
+        .await
+        .unwrap();
+    assert_eq!(*progress.lock().unwrap(), [(65_536, 150_000), (131_072, 150_000), (150_000, 150_000)]);
 
     let requests = server.received_requests().await.unwrap();
     let upload = requests.iter().find(|r| r.url.path() == "/upload").unwrap();
+    assert_eq!(upload.headers["content-length"], upload.body.len().to_string().as_str());
+    assert!(upload.body.windows(content.len()).any(|window| window == content), "the file must be sent intact");
     let body = String::from_utf8_lossy(&upload.body);
     assert!(body.contains("name=\"files\"") && body.contains("filename=\"orion-deployment.zip\""));
 }
