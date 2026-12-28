@@ -5,7 +5,7 @@ pub enum Error {
     #[error("Failed to fetch Orion API: {reason} ({status})")]
     Status { status: u16, reason: String },
 
-    #[error("{0}")]
+    #[error(transparent)]
     Request(#[from] reqwest::Error),
 }
 

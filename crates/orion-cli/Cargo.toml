@@ -1,0 +1,45 @@
+[package]
+name = "orion-cli"
+description = "Deploy your projects from the terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "orion"
+path = "src/main.rs"
+
+[dependencies]
+orion-api.workspace = true
+orion-config.workspace = true
+orion-ui.workspace = true
+pelican.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "fs", "process"] }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+color-eyre.workspace = true
+thiserror.workspace = true
+clap.workspace = true
+dotenvy.workspace = true
+console.workspace = true
+ratatui.workspace = true
+zip.workspace = true
+flate2.workspace = true
+walkdir.workspace = true
+globset.workspace = true
+semver.workspace = true
+sha2.workspace = true
+tar.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tokio = { workspace = true, features = ["net", "process"] }
+tokio-tungstenite.workspace = true
+wiremock.workspace = true
+tempfile.workspace = true
