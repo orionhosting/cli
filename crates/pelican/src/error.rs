@@ -5,10 +5,10 @@ pub enum Error {
     #[error("{message}")]
     Api { status: u16, message: String },
 
-    #[error("{0}")]
+    #[error(transparent)]
     Request(#[from] reqwest::Error),
 
-    #[error("failed to parse the API response: {0}")]
+    #[error("failed to parse the API response")]
     Parse(#[from] serde_json::Error),
 
     #[error("{0}")]

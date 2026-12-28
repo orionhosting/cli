@@ -123,6 +123,23 @@ impl Servers<'_> {
         Ok(response.data)
     }
 
+    /// Runs a command in the console, which fails if the server is offline
+    pub async fn send_command(&self, server_id: &str, command: &str) -> Result<()> {
+        #[derive(Serialize)]
+        struct Body<'a> {
+            command: &'a str,
+        }
+
+        self.0
+            .rest
+            .post_no_content(
+                &format!("client/servers/{server_id}/command"),
+                &Body { command },
+                "Failed to send the command",
+            )
+            .await
+    }
+
     pub async fn send_power_action(&self, server_id: &str, signal: PowerAction) -> Result<()> {
         #[derive(Serialize)]
         struct Body {
